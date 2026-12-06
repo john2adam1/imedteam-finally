@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { premiumService } from '@/services';
 import { PremiumPackageOffer, PremiumRes } from '@/types/mobile-api';
 import { formatSom, formatUntil, premiumErrorMessage } from '@/lib/premium';
+import { usePremiumVisibility } from '@/lib/premium-visibility';
 import { PromoCodeModal } from '@/components/student/PromoCodeModal';
 import Link from 'next/link';
 import { ChevronLeft, Crown } from 'lucide-react';
@@ -12,6 +13,7 @@ import { ChevronLeft, Crown } from 'lucide-react';
 function PremiumContent() {
     const searchParams = useSearchParams();
     const preselect = searchParams?.get('subject') || null;
+    const { showPremium, isLoading: visibilityLoading } = usePremiumVisibility();
 
     const [data, setData] = useState<PremiumRes | null>(null);
     const [loading, setLoading] = useState(true);
@@ -34,8 +36,9 @@ function PremiumContent() {
     };
 
     useEffect(() => {
+        if (visibilityLoading || !showPremium) return;
         load();
-    }, []);
+    }, [visibilityLoading, showPremium]);
 
     const handleBuy = (pkg: PremiumPackageOffer) => {
         if (!pkg.price) return;
@@ -64,10 +67,27 @@ function PremiumContent() {
         }
     };
 
-    if (loading) {
+    if (visibilityLoading || loading) {
         return (
             <div className="flex justify-center items-center min-h-[60vh]">
                 <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+            </div>
+        );
+    }
+
+    if (!showPremium) {
+        return (
+            <div className="max-w-xl mx-auto py-16 text-center">
+                <div className="bg-white rounded-3xl border border-slate-100 p-10 shadow-soft space-y-4">
+                    <h1 className="text-2xl font-black text-slate-900">Bo‘lim mavjud emas</h1>
+                    <p className="text-slate-500 font-medium">Bu bo‘lim hozircha sizning hududingizda faol emas.</p>
+                    <Link
+                        href="/dashboard"
+                        className="inline-flex items-center justify-center px-6 py-3 rounded-2xl bg-primary text-white font-bold text-sm"
+                    >
+                        Asosiy sahifaga qaytish
+                    </Link>
+                </div>
             </div>
         );
     }

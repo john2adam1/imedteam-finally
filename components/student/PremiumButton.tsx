@@ -1,13 +1,19 @@
+'use client';
+
 import Link from 'next/link';
 import { Crown } from 'lucide-react';
+import { usePremiumVisibility } from '@/lib/premium-visibility';
 
 interface PremiumButtonProps {
     className?: string;
     onClick?: () => void;
 }
 
-/** Brand gradient PREMIUM pill (TZ T-12). */
+/** Brand gradient PREMIUM pill (TZ T-12), hidden when server disables premium visibility. */
 export default function PremiumButton({ className = '', onClick }: PremiumButtonProps) {
+    const { showPremium } = usePremiumVisibility();
+    if (!showPremium) return null;
+
     return (
         <Link
             href="/premium"

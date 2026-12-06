@@ -4,8 +4,9 @@ import { useEffect, useState, useMemo } from 'react';
 import { ratingService } from '@/services';
 import { RatingResponse, RatingUser } from '@/types/mobile-api';
 import { useAuth } from '@/lib/auth-context';
-import { Info, Trophy, X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatHoursMinutes } from '@/lib/format';
 
 const PERIODS = [
     { label: 'Umumiy', value: 'total' },
@@ -51,19 +52,7 @@ export default function LeaderboardPage() {
         return formatActivity(user.activity);
     };
 
-    const formatActivity = (activity: number) => {
-        // activity is in seconds from activityService
-        const hours = Math.floor(activity / 3600);
-        const minutes = Math.floor((activity % 3600) / 60);
-        const seconds = activity % 60;
-
-        const pad = (num: number) => num < 10 ? `0${num}` : num;
-
-        if (hours > 0) {
-            return `${hours}s ${pad(minutes)}d`;
-        }
-        return `${pad(minutes)}d ${pad(seconds)}s`;
-    };
+    const formatActivity = (activity: number) => formatHoursMinutes(activity);
 
     const { podiumItems, otherItems, meOutsideTop } = useMemo(() => {
         const allItems = ratings?.items || [];
@@ -130,14 +119,14 @@ export default function LeaderboardPage() {
             </div>
 
             {/* Vaqt / Test natijalari */}
-            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl mb-4">
+            <div className="grid grid-cols-2 p-1.5 bg-white border border-slate-100 rounded-[1.4rem] mb-4 shadow-soft">
                 {([['activity', 'Vaqt'], ['test', 'Test natijalari']] as const).map(([v, label]) => (
                     <button
                         key={v}
                         onClick={() => setBy(v)}
                         className={cn(
-                            'py-2.5 rounded-xl text-sm font-bold transition-all',
-                            by === v ? 'bg-white text-primary shadow-soft' : 'text-slate-500 hover:text-slate-800'
+                            'py-3 rounded-[1.1rem] text-[15px] font-bold transition-all',
+                            by === v ? 'text-slate-900' : 'text-slate-400 hover:text-slate-600'
                         )}
                     >
                         {label}
@@ -146,7 +135,7 @@ export default function LeaderboardPage() {
             </div>
 
             {/* Period filters */}
-            <div className="flex gap-2 overflow-x-auto pb-1 mb-8">
+            <div className="flex gap-2 overflow-x-auto pb-1 mb-8 no-scrollbar">
                 {PERIODS.map((p) => (
                     <button
                         key={p.value}
@@ -154,8 +143,8 @@ export default function LeaderboardPage() {
                         className={cn(
                             'px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border transition-all',
                             period === p.value
-                                ? 'bg-brand-gradient text-white border-transparent shadow-soft'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-primary/40'
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
                         )}
                     >
                         {p.label}
@@ -163,36 +152,36 @@ export default function LeaderboardPage() {
                 ))}
             </div>
 
-            {/* Podium */}
+            {/* Podium: avatars above bars, 1 gold / 2 slate / 3 peach */}
             {podiumItems.length > 0 ? (
-                <div className="flex items-end justify-center gap-3 sm:gap-5 mb-8">
+                <div className="flex items-end justify-center gap-2 sm:gap-4 mb-8 px-1">
                     {podiumItems.map((user) => {
                         const isFirst = user.rank === 1;
+                        const isThird = user.rank === 3;
                         return (
-                            <div key={user.user_id} className="flex flex-col items-center flex-1 max-w-[140px]">
-                                {isFirst && <Trophy className="w-7 h-7 text-brand-cyan mb-1" />}
-                                <div className="relative mb-2">
-                                    <div className={cn('rounded-full p-0.5', isFirst ? 'bg-brand-gradient' : 'bg-slate-200')}>
-                                        <div className="rounded-full bg-white p-0.5">
-                                            <Avatar user={user} size="lg" />
-                                        </div>
-                                    </div>
-                                    <span className={cn(
-                                        'absolute -bottom-1 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center border-2 border-white text-white',
-                                        isFirst ? 'bg-brand-gradient' : 'bg-slate-400'
-                                    )}>
-                                        {user.rank}
-                                    </span>
-                                </div>
-                                <p className="text-sm font-black text-slate-900 truncate max-w-full mt-1">
-                                    {user.name}{user.is_me ? ' (Siz)' : ''}
-                                </p>
-                                {user.is_ustoz && <p className="text-[10px] font-bold text-primary">Ustoz</p>}
-                                <p className="text-xs font-bold text-primary mb-2 tabular-nums">{formatScore(user)}</p>
+                            <div key={user.user_id} className="flex flex-col items-center flex-1 max-w-[150px]">
                                 <div
                                     className={cn(
-                                        'w-full rounded-t-2xl flex items-start justify-center pt-2 font-black text-2xl',
-                                        isFirst ? 'h-32 bg-gradient-to-b from-primary to-brand-cyan text-white/80' : user.rank === 2 ? 'h-24 bg-gradient-to-b from-slate-400 to-slate-300 text-white/80' : 'h-16 bg-gradient-to-b from-primary/70 to-primary/10 text-white/90'
+                                        'rounded-full bg-primary/10 text-primary flex items-center justify-center overflow-hidden font-black mb-2',
+                                        isFirst ? 'w-[4.5rem] h-[4.5rem] sm:w-24 sm:h-24 text-2xl' : 'w-14 h-14 sm:w-[4.25rem] sm:h-[4.25rem] text-lg'
+                                    )}
+                                >
+                                    {user.image_url ? (
+                                        <img src={user.image_url} alt={user.name} className="w-full h-full object-cover" />
+                                    ) : (
+                                        <span>{user.name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()}</span>
+                                    )}
+                                </div>
+                                <p className="text-sm font-black text-slate-900 truncate max-w-full">
+                                    {user.name.split(' ')[0]}
+                                </p>
+                                <p className="text-[11px] font-semibold text-slate-400 tabular-nums mb-2">{formatScore(user)}</p>
+                                <div
+                                    className={cn(
+                                        'w-full rounded-t-[1.6rem] flex items-center justify-center font-black text-white text-4xl sm:text-5xl',
+                                        isFirst && 'h-[7.5rem] sm:h-36 bg-[#E8B43A]',
+                                        user.rank === 2 && 'h-[5.25rem] sm:h-28 bg-slate-400',
+                                        isThird && 'h-[4.5rem] sm:h-24 bg-[#E8A07A]'
                                     )}
                                 >
                                     {user.rank}
@@ -228,7 +217,7 @@ export default function LeaderboardPage() {
             )}
 
             {/* Pinned "Siz" row */}
-            <div className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-4 left-4 right-4 md:left-[calc(6rem+1rem)] lg:left-[calc(16rem+1rem)] md:right-4 z-30 pointer-events-none">
+            <div className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-4 left-4 right-4 md:left-[calc(84px+1rem)] lg:left-4 md:right-4 z-30 pointer-events-none">
                 <div className="max-w-3xl mx-auto pointer-events-auto">
                     <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-brand-ink text-white shadow-premium">
                         {me ? (

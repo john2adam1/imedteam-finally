@@ -1,23 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { NAV_ITEMS, isNavActive } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
-/** Mobile tab bar (< md). Mirrors the app: Asosiy / Kurslarim / Reyting / Profil. */
+/** Mobile tab bar (< md): Asosiy / Testlar / Reyting / Profil. */
 export default function BottomNav() {
     const pathname = usePathname() || '';
-    const onMyTab = useSearchParams()?.get('tab') === 'my';
 
     return (
         <nav
             aria-label="Asosiy menyu"
             className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]"
         >
-            <ul className="grid grid-cols-4 max-w-lg mx-auto">
+            <ul className="grid grid-cols-5 max-w-lg mx-auto">
                 {NAV_ITEMS.map((item) => {
-                    const active = isNavActive(item.href, pathname, onMyTab);
+                    const active = isNavActive(item.href, pathname);
                     const Icon = item.icon;
                     return (
                         <li key={item.name}>

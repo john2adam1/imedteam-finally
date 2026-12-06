@@ -157,6 +157,14 @@ a {
   50% { transform: translateY(-8px); }
 }
 
+@keyframes tm-shake-wrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
 @keyframes tm-wiggle {
   0%, 100% { transform: rotate(0); }
   20% { transform: rotate(-10deg); }
@@ -178,11 +186,12 @@ a {
 .animate-pop { animation: tm-pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .animate-float { animation: tm-float 2.2s ease-in-out infinite; }
 .animate-wiggle { animation: tm-wiggle 1.2s ease-in-out 0.3s both; }
+.animate-shake-wrong { animation: tm-shake-wrong 0.45s ease-in-out; }
 .animate-fade-up { animation: tm-fade-up 0.6s ease-out both; }
 .animate-glow { animation: tm-glow 2.4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-pop, .animate-float, .animate-wiggle, .animate-fade-up, .animate-glow {
+  .animate-pop, .animate-float, .animate-wiggle, .animate-shake-wrong, .animate-fade-up, .animate-glow {
     animation: none;
   }
 }

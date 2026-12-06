@@ -42,7 +42,7 @@ function CoursesContent() {
     // Trust the API: is_public is the source of truth
     const isFree = (course: any) => course.is_public === true;
 
-    // Follow URL changes (e.g. bottom nav "Kurslarim" while already on /courses)
+    // Follow URL changes (e.g. dashboard “Mening kurslarim” → /courses?tab=my)
     useEffect(() => {
         setActiveTab(urlTab);
         setSelectedSubject(urlSubject);

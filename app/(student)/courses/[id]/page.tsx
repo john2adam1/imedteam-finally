@@ -6,6 +6,7 @@ import { ContentType, MobileCourseRes } from '@/types/mobile-api';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { rememberCourse, withCourse } from '@/lib/celebrate';
+import { usePremiumVisibility } from '@/lib/premium-visibility';
 import toast from 'react-hot-toast';
 import { CheckCircle2, ChevronLeft, ChevronRight, Crown, FileText, Headphones, ClipboardCheck, Lock, Play } from 'lucide-react';
 
@@ -13,6 +14,7 @@ export default function CourseDetailPage() {
     const params = useParams();
     const router = useRouter();
     const id = params?.id as string;
+    const { showPremium } = usePremiumVisibility();
 
     const [course, setCourse] = useState<MobileCourseRes | null>(null);
     const [loading, setLoading] = useState(true);
@@ -80,8 +82,8 @@ export default function CourseDetailPage() {
 
     const isFree = !!course.is_public;
     const hasAccess = !!course.has_access;
-    // Subject premium: shown only when the subject has a premium price (T-12)
-    const canBuyPremium = !hasAccess && !isFree && (course.premium_price ?? 0) > 0;
+    // Subject premium: shown only when the subject has a premium price (T-12) and premium visibility is enabled
+    const canBuyPremium = showPremium && !hasAccess && !isFree && (course.premium_price ?? 0) > 0;
     const premiumHref = course.subject_id ? `/premium?subject=${course.subject_id}` : '/premium';
     const contentTypeLabel: Record<ContentType, string> = {
         video: 'Video',

@@ -1,4 +1,14 @@
-export function pathForPushData(data?: { type?: string; course_id?: string } | null): string {
+import { BannerTarget } from '@/types/mobile-api';
+import { resolveBannerTarget } from './banner-routing';
+
+export function pathForPushData(
+    data?: { type?: string; course_id?: string; target?: BannerTarget } | null
+): string {
+    if (data?.target) {
+        const resolved = resolveBannerTarget(data.target);
+        if (resolved.kind === 'internal') return resolved.href;
+    }
+
     const type = data?.type;
     const courseId = data?.course_id;
 

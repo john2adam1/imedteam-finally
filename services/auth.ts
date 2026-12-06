@@ -1,8 +1,18 @@
 // Authentication Service
 // Handles user login, registration, and password management
 
-import { apiClient, setAuthToken, removeAuthToken } from '@/lib/api-client';
-import { UserCheckReq, UserCheckRes, UserLoginReq, TokenRes, ChangePasswordBody, OtpSendReq, OtpConfirmReq } from '@/types/mobile-api';
+import { apiClient, setAuthTokens, removeAuthToken } from '@/lib/api-client';
+import {
+    UserCheckReq,
+    UserCheckRes,
+    UserLoginReq,
+    TokenRes,
+    ChangePasswordBody,
+    OtpSendReq,
+    OtpSendRes,
+    OtpConfirmReq,
+    RefreshTokenRes,
+} from '@/types/mobile-api';
 
 export const authService = {
     /**
@@ -27,21 +37,25 @@ export const authService = {
         });
 
         if (response.access_token) {
-            setAuthToken(response.access_token);
+            setAuthTokens(response.access_token, response.refresh_token);
         }
 
         return response;
     },
 
     /**
-     * OTP Send - Sends confirmation code to email or telegram
+     * OTP Send - Sends confirmation code via SMS (or legacy email/telegram)
      */
-    otpSend: async (data: OtpSendReq): Promise<string> => {
-        return apiClient<string>('/auth/user/otp/send', {
+    otpSend: async (data: OtpSendReq): Promise<OtpSendRes> => {
+        const res = await apiClient<OtpSendRes | string>('/auth/user/otp/send', {
             method: 'POST',
             body: JSON.stringify(data),
             requiresAuth: false,
         });
+        if (typeof res === 'string') {
+            return { message: res };
+        }
+        return res || {};
     },
 
     /**
@@ -55,7 +69,24 @@ export const authService = {
         });
 
         if (response.access_token) {
-            setAuthToken(response.access_token);
+            setAuthTokens(response.access_token, response.refresh_token);
+        }
+
+        return response;
+    },
+
+    /**
+     * Refresh access token using refresh_token
+     */
+    refreshToken: async (refreshToken: string): Promise<RefreshTokenRes> => {
+        const response = await apiClient<RefreshTokenRes>('/auth/user/refresh', {
+            method: 'POST',
+            body: JSON.stringify({ refresh_token: refreshToken }),
+            requiresAuth: false,
+        });
+
+        if (response.access_token) {
+            setAuthTokens(response.access_token, response.refresh_token);
         }
 
         return response;

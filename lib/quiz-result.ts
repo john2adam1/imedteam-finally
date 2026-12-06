@@ -74,38 +74,17 @@ export function getQuizTier(percent: number): QuizTier {
     return TIERS.poor;
 }
 
-/** Celebration that matches the result: big → none. */
+/** TZ 2.1: confetti only when the score is ≥ 80%. */
 export function celebrateResult(percent: number) {
-    const tier = getQuizTier(percent).id;
+    if (percent < 80) return;
 
-    if (tier === 'excellent') {
-        confetti({
-            particleCount: 160,
-            spread: 110,
-            startVelocity: 45,
-            origin: { y: 0.55 },
-            colors: ['#FFD700', '#34D399', '#31D0FC', '#0A63E8', '#6A4CF0'],
-            disableForReducedMotion: true,
-        });
-        celebrate(4000);
-        return;
-    }
-
-    if (tier === 'good') {
-        celebrate(2200);
-        return;
-    }
-
-    if (tier === 'average') {
-        confetti({
-            particleCount: 45,
-            spread: 70,
-            startVelocity: 28,
-            scalar: 0.9,
-            origin: { y: 0.6 },
-            colors: ['#FBBF24', '#F59E0B', '#31D0FC'],
-            disableForReducedMotion: true,
-        });
-    }
-    // poor: no confetti, a calm encouraging animation is shown instead
+    confetti({
+        particleCount: 160,
+        spread: 110,
+        startVelocity: 45,
+        origin: { y: 0.55 },
+        colors: ['#FFD700', '#34D399', '#31D0FC', '#0A63E8', '#6A4CF0'],
+        disableForReducedMotion: true,
+    });
+    celebrate(3500);
 }

@@ -12,7 +12,59 @@ export interface ApiClientOptions extends RequestInit {
     requiresAuth?: boolean;
     namespace?: 'mobile' | 'web';
     /** @internal Used to prevent infinite retry loops */
-    _retriedWithoutAuth?: boolean;
+    _retriedAfterRefresh?: boolean;
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+function getPreferredLanguage(): string {
+    if (typeof window === 'undefined') return 'uz';
+    const saved = localStorage.getItem('language');
+    return saved === 'uz' || saved === 'ru' || saved === 'en' ? saved : 'uz';
+}
+
+function normalizeBaseUrl(): string {
+    let baseUrl = API_BASE_URL.replace(/\/$/, '');
+    if (baseUrl.endsWith('/web') || baseUrl.endsWith('/api') || baseUrl.endsWith('/mobile')) {
+        baseUrl = baseUrl.substring(0, baseUrl.lastIndexOf('/'));
+    }
+    return baseUrl;
+}
+
+async function refreshSessionToken(namespace: 'mobile' | 'web'): Promise<boolean> {
+    if (typeof window === 'undefined') return false;
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return false;
+
+    if (!refreshInFlight) {
+        refreshInFlight = (async () => {
+            try {
+                const url = `${normalizeBaseUrl()}/${namespace}/auth/user/refresh`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept-Language': getPreferredLanguage(),
+                    },
+                    body: JSON.stringify({ refresh_token: refreshToken }),
+                });
+
+                if (!response.ok) return false;
+
+                const data = await response.json().catch(() => ({}));
+                if (!data?.access_token) return false;
+
+                setAuthTokens(data.access_token, data.refresh_token);
+                return true;
+            } catch {
+                return false;
+            } finally {
+                refreshInFlight = null;
+            }
+        })();
+    }
+
+    return refreshInFlight;
 }
 
 /**
@@ -23,21 +75,15 @@ export async function apiClient<T>(
     endpoint: string,
     options: ApiClientOptions = {}
 ): Promise<T> {
-    const { requiresAuth = true, namespace = 'mobile', _retriedWithoutAuth = false, ...fetchOptions } = options;
+    const { requiresAuth = true, namespace = 'mobile', _retriedAfterRefresh = false, ...fetchOptions } = options;
 
-    const deviceId = getDeviceId();
+    getDeviceId();
 
-    // Normalize base URL: strip trailing /web or /api if we're adding it via namespace
-    let baseUrl = API_BASE_URL.replace(/\/$/, '');
-    if (baseUrl.endsWith('/web') || baseUrl.endsWith('/api') || baseUrl.endsWith('/mobile')) {
-        baseUrl = baseUrl.substring(0, baseUrl.lastIndexOf('/'));
-    }
-
-    const url = `${baseUrl}/${namespace}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+    const url = `${normalizeBaseUrl()}/${namespace}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
-        'Accept-Language': 'uz',
+        'Accept-Language': getPreferredLanguage(),
         ...((fetchOptions.headers as Record<string, string>) || {}),
     };
 
@@ -74,19 +120,31 @@ export async function apiClient<T>(
 
         if (response.status === 401) {
             const hadToken = !!headers['Authorization'];
-            removeAuthToken();
+            const canRefresh =
+                requiresAuth &&
+                hadToken &&
+                !_retriedAfterRefresh &&
+                !endpoint.includes('/auth/user/refresh');
 
-            // Stale/invalid token — retry once without Authorization header
-            if (hadToken && !_retriedWithoutAuth) {
-                return apiClient<T>(endpoint, {
-                    ...options,
-                    requiresAuth: false,
-                    _retriedWithoutAuth: true,
-                });
+            if (canRefresh) {
+                const refreshed = await refreshSessionToken(namespace);
+                if (refreshed) {
+                    return apiClient<T>(endpoint, {
+                        ...options,
+                        _retriedAfterRefresh: true,
+                    });
+                }
+            }
+
+            if (hadToken) {
+                removeAuthToken();
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event('auth:session-expired'));
+                }
             }
 
             if (requiresAuth) {
-                throw new Error('Sessiya muddati tugadi yoki boshqa qurilmada kirilgan');
+                throw new ApiError('Sessiya muddati tugadi yoki boshqa qurilmada kirilgan', 401);
             }
 
             throw new ApiError(data.message || data.error || `API error: ${response.status}`, response.status);
@@ -119,12 +177,31 @@ export function getAuthToken(): string | null {
 }
 
 /**
+ * Get refresh token from localStorage
+ */
+export function getRefreshToken(): string | null {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem('refresh_token');
+}
+
+/**
  * Store authentication token
  */
 export function setAuthToken(token: string): void {
     if (typeof window === 'undefined') return;
     setCookie('auth_token', token);
     localStorage.setItem('auth_token', token);
+}
+
+/**
+ * Store access and optional refresh tokens together
+ */
+export function setAuthTokens(accessToken: string, refreshToken?: string): void {
+    if (typeof window === 'undefined') return;
+    setAuthToken(accessToken);
+    if (refreshToken) {
+        localStorage.setItem('refresh_token', refreshToken);
+    }
 }
 
 /**

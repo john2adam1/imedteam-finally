@@ -20,19 +20,36 @@ export interface UserLoginReq {
   password: string;
 }
 
+export type OtpType = 'sms' | 'email' | 'telegram';
+
 export interface OtpSendReq {
   identifier: string;
-  type: "email" | "telegram";
+  type: OtpType;
+}
+
+export interface OtpSendRes {
+  message?: string;
+  resend_after_sec?: number;
+  expires_in_sec?: number;
 }
 
 export interface OtpConfirmReq {
   identifier: string;
   confirmation_code: string;
-  type: "email" | "telegram";
+  type: OtpType;
 }
 
 export interface OtpRes {
   token: string;
+}
+
+export interface RefreshTokenReq {
+  refresh_token: string;
+}
+
+export interface RefreshTokenRes {
+  access_token: string;
+  refresh_token?: string;
 }
 
 export interface UserRegisterReq {
@@ -44,6 +61,7 @@ export interface UserRegisterReq {
 export interface TokenRes {
   access_token: string;
   refresh_token?: string;
+  is_new_user?: boolean;
   id?: string;
   role?: string;
 }
@@ -268,15 +286,43 @@ export interface SubjectList {
 // Banner Types
 // ============================================================================
 
+export type BannerBackground =
+  | { type: 'gradient'; colors: string[]; angle?: number }
+  | { type: 'image'; image_url: string };
+
+export type BannerPageKey =
+  | 'home'
+  | 'my_courses'
+  | 'rating'
+  | 'subjects'
+  | 'free_courses'
+  | 'notifications'
+  | 'profile';
+
+export type BannerTarget =
+  | { type: 'course' | 'lesson' | 'subject'; id: string }
+  | { type: 'page'; page: BannerPageKey | string }
+  | { type: 'premium'; id?: string }
+  | { type: 'url'; url: string }
+  | { type: 'none' };
+
 export interface BannerMobile {
   id: string;
+  label?: string;
   title: string;
   description?: string;
-  image_url: string;
+  cta_text?: string;
+  background?: BannerBackground;
+  artwork_url?: string;
+  target?: BannerTarget;
+  image_url?: string;
   link_url?: string;
   order_num: number;
-  created_at: string;
-  updated_at: string;
+  is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface BannerMobileList {
@@ -284,16 +330,7 @@ export interface BannerMobileList {
   count: number;
 }
 
-export interface BannerMobileRes {
-  id: string;
-  title: string;
-  description?: string;
-  image_url: string;
-  link_url?: string;
-  order_num: number;
-  created_at: string;
-  updated_at: string;
-}
+export type BannerMobileRes = BannerMobile;
 
 // ============================================================================
 // About Types
@@ -668,6 +705,19 @@ export interface PremiumOrderRes {
   message: string;
   order_id: string;
   url?: string;
+}
+
+export type PremiumVisibilityReason =
+  | 'ok'
+  | 'foreign_ip'
+  | 'recent_foreign_login'
+  | 'insufficient_history'
+  | string;
+
+export interface PremiumVisibilityRes {
+  show_premium: boolean;
+  country?: string;
+  reason?: PremiumVisibilityReason;
 }
 
 // ============================================================================

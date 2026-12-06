@@ -1,7 +1,17 @@
 import { apiClient } from '@/lib/api-client';
-import { PremiumOrderBody, PremiumOrderRes, PremiumRes } from '@/types/mobile-api';
+import {
+    PremiumOrderBody,
+    PremiumOrderRes,
+    PremiumRes,
+    PremiumVisibilityRes,
+} from '@/types/mobile-api';
 
 export const premiumService = {
+    getVisibility: async (): Promise<PremiumVisibilityRes> => {
+        const response = await apiClient<any>('/premium/visibility');
+        return response.data || response;
+    },
+
     getPremium: async (): Promise<PremiumRes> => {
         const response = await apiClient<any>('/premium');
         return response.data || response;

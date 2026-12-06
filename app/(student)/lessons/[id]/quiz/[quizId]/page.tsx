@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Check, Clock, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardList, Clock, RefreshCw, X } from 'lucide-react';
 import { quizService } from '@/services';
 import { QuizDetail, QuizFinishRes, QuizQuestion } from '@/types/mobile-api';
 import { TEST_TIME_UP, ATTEMPT_FINISHED } from '@/lib/premium';
@@ -16,7 +16,7 @@ type AnswerState = {
     correctOptionId: string;
 };
 
-type Phase = 'loading' | 'quiz' | 'result' | 'error';
+type Phase = 'loading' | 'intro' | 'quiz' | 'result' | 'error';
 
 export default function QuizPage() {
     const params = useParams();
@@ -39,16 +39,18 @@ export default function QuizPage() {
     const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
     const finishingRef = useRef(false);
     const [shownPercent, setShownPercent] = useState(0);
+    const [shakeKey, setShakeKey] = useState<string | null>(null);
 
     const currentQuestion: QuizQuestion | undefined = quiz?.questions[index];
 
-    const startQuiz = useCallback(async () => {
+    const startQuiz = useCallback(async (mode: 'intro' | 'run' = 'intro') => {
         if (!quizId) return;
         setPhase('loading');
         setError('');
         setAnswers({});
         setIndex(0);
         setResult(null);
+        setShakeKey(null);
         finishingRef.current = false;
 
         try {
@@ -60,8 +62,13 @@ export default function QuizPage() {
             }
 
             const detail = await quizService.getById(quizId);
-            const started = await quizService.start(quizId);
             setQuiz(detail);
+            if (mode === 'intro') {
+                setPhase('intro');
+                return;
+            }
+
+            const started = await quizService.start(quizId);
             setAttemptId(started.attempt_id);
             setSecondsLeft(started.time_limit_sec ?? detail.time_limit_sec ?? null);
             setPhase('quiz');
@@ -72,7 +79,7 @@ export default function QuizPage() {
     }, [quizId, resumeAttemptId]);
 
     useEffect(() => {
-        startQuiz();
+        startQuiz('intro');
     }, [startQuiz]);
 
     // Result animation: count the percent up, and celebrate according to the score
@@ -84,7 +91,7 @@ export default function QuizPage() {
         if (!resumeAttemptId) celebrateResult(target);
 
         setShownPercent(0);
-        const duration = 1100;
+        const duration = 900;
         const start = performance.now();
         let raf = 0;
         const tick = (now: number) => {
@@ -148,6 +155,7 @@ export default function QuizPage() {
                     correctOptionId: res.correct_option_id,
                 },
             }));
+            if (!res.is_correct) setShakeKey(optionId);
         } catch (err: any) {
             if (err.message === TEST_TIME_UP) {
                 await finishAttempt(attemptId);
@@ -175,7 +183,7 @@ export default function QuizPage() {
             router.replace(withCourse(`/lessons/${lessonId}/quiz/${quizId}`, courseId));
             return;
         }
-        startQuiz();
+        startQuiz('run');
     };
 
     const timerLabel = useMemo(() => {
@@ -202,6 +210,43 @@ export default function QuizPage() {
                 <Link href={lessonHref} className="text-primary font-bold">
                     Darsga qaytish
                 </Link>
+            </div>
+        );
+    }
+
+    if (phase === 'intro' && quiz) {
+        const qCount = quiz.questions?.length || 0;
+        const limit = quiz.time_limit_sec;
+        const mins = limit != null ? Math.max(1, Math.round(limit / 60)) : null;
+        const best = quiz.best_percent != null ? `${Math.round(quiz.best_percent)}%` : '—';
+        return (
+            <div className="max-w-md mx-auto py-10 px-6">
+                <button
+                    onClick={() => router.push(lessonHref)}
+                    className="inline-flex items-center gap-2 text-gray-500 font-bold hover:text-primary mb-8"
+                >
+                    <ArrowLeft size={18} /> Test
+                </button>
+                <div className="bg-white rounded-3xl border border-gray-100 p-8 text-center shadow-premium">
+                    <div className="w-[76px] h-[76px] rounded-3xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-5">
+                        <ClipboardList size={32} />
+                    </div>
+                    <h1 className="text-xl font-black text-slate-900 leading-snug">{quiz.title}</h1>
+                    <p className="text-sm text-slate-500 font-medium mt-2 mb-8">
+                        {qCount} savol
+                        {mins != null ? ` · vaqt ${mins} daqiqa` : ' · vaqt cheklanmagan'}
+                        {' · '}oxirgi natija {best}
+                    </p>
+                    <button
+                        onClick={() => startQuiz('run')}
+                        className="w-full py-4 bg-brand-gradient text-white rounded-2xl font-black text-sm shadow-lg shadow-primary/20 hover:opacity-95 active:scale-[0.98] transition-all"
+                    >
+                        Testni boshlash
+                    </button>
+                    <Link href={lessonHref} className="block mt-3 py-2 text-gray-400 font-bold text-sm hover:text-primary">
+                        Darsga qaytish
+                    </Link>
+                </div>
             </div>
         );
     }
@@ -350,7 +395,7 @@ export default function QuizPage() {
                             key={opt.id}
                             disabled={!!answer || submitting}
                             onClick={() => handleSelect(opt.id)}
-                            className={`w-full flex items-center gap-3 text-left px-4 py-3.5 rounded-xl border-2 font-bold text-sm transition-all ${optionClass[state]}`}
+                            className={`w-full flex items-center gap-3 text-left px-4 py-3.5 rounded-xl border-2 font-bold text-sm transition-all ${optionClass[state]} ${state === 'wrong' && shakeKey === opt.id ? 'animate-shake-wrong' : ''}`}
                         >
                             <span className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-black ${badgeClass[state]}`}>
                                 {state === 'correct' ? <Check size={14} strokeWidth={3} /> : state === 'wrong' ? <X size={14} strokeWidth={3} /> : LETTERS[i]}

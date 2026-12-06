@@ -9,6 +9,7 @@ import { getMediaUrl } from '@/lib/utils';
 import PDFViewer from '@/components/ui/PDFViewer';
 import { celebrate, lessonExitPath, withCourse } from '@/lib/celebrate';
 import { LESSON_NO_ACCESS } from '@/lib/premium';
+import { usePremiumVisibility } from '@/lib/premium-visibility';
 import { ContentType } from '@/types/mobile-api';
 import Link from 'next/link';
 
@@ -95,6 +96,7 @@ export default function LessonPage() {
     const params = useParams();
     const id = params?.id as string;
     const router = useRouter();
+    const { showPremium } = usePremiumVisibility();
     const courseId = useSearchParams()?.get('course');
     const exitPath = lessonExitPath(courseId);
 
@@ -174,13 +176,19 @@ export default function LessonPage() {
             <div className="max-w-xl mx-auto py-20 text-center px-6">
                 <div className="bg-primary/5 border border-primary/10 rounded-2xl p-10 mb-8">
                     <p className="text-primary font-black mb-2 uppercase tracking-widest text-sm">Kirish yopiq</p>
-                    <p className="text-gray-500 font-medium mb-8">Bu dars Premium paket orqali ochiladi.</p>
-                    <Link
-                        href="/premium"
-                        className="inline-flex w-full justify-center py-4 bg-primary text-white rounded-2xl font-black uppercase tracking-widest text-xs"
-                    >
-                        Premium olish
-                    </Link>
+                    {showPremium ? (
+                        <>
+                            <p className="text-gray-500 font-medium mb-8">Bu dars Premium paket orqali ochiladi.</p>
+                            <Link
+                                href="/premium"
+                                className="inline-flex w-full justify-center py-4 bg-primary text-white rounded-2xl font-black uppercase tracking-widest text-xs"
+                            >
+                                Premium olish
+                            </Link>
+                        </>
+                    ) : (
+                        <p className="text-gray-500 font-medium">Ushbu darsga kirish huquqingiz yo‘q.</p>
+                    )}
                 </div>
                 <button
                     onClick={() => router.push(exitPath)}
@@ -362,7 +370,8 @@ export default function LessonPage() {
                                     <span className="block font-bold text-slate-900 leading-snug">{quiz.title}</span>
                                     <span className="block text-sm text-slate-500">
                                         {quiz.question_count} savol
-                                        {quiz.best_percent != null ? ` · eng yaxshi ${Math.round(quiz.best_percent)}%` : ''}
+                                        {quiz.time_limit_sec != null ? ` · vaqt ${Math.max(1, Math.round(quiz.time_limit_sec / 60))} daqiqa` : ''}
+                                        {quiz.best_percent != null ? ` · oxirgi natija ${Math.round(quiz.best_percent)}%` : ''}
                                     </span>
                                 </span>
                                 <ChevronRight size={16} className="text-slate-300" />

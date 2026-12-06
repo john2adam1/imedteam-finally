@@ -4,16 +4,14 @@ import React, { useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
-import { BRAND_NAME } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/student/BottomNav';
 import { isImmersivePath } from '@/lib/nav';
 import Sidebar from '@/components/student/Sidebar';
+import TopNav from '@/components/student/TopNav';
 import { notificationService } from '@/services';
 import { Bell } from 'lucide-react';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
-import PremiumButton from '@/components/student/PremiumButton';
 import { ThemeProvider } from '@/lib/theme';
 
 
@@ -66,35 +64,39 @@ function StudentShell({ children }: { children: React.ReactNode }) {
 
     const immersive = isImmersivePath(pathname);
     const showMobileHeader = pathname === '/dashboard';
-    const contact = user.email || user.phone_number || '';
+    const greetName = (user.name || '').trim().split(/\s+/)[0] || 'Foydalanuvchi';
+    const hour = new Date().getHours();
+    const greetWord = hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech';
 
     return (
         <div className="flex min-h-screen bg-background">
             {/* Tablet / laptop sidebar */}
-            <React.Suspense fallback={<div className="hidden md:block fixed inset-y-0 left-0 w-24 lg:w-64 bg-white border-r border-slate-200" />}>
-                <Sidebar hasUnread={!!hasUnread} />
-            </React.Suspense>
+            {!immersive && (
+                <React.Suspense fallback={<div className="hidden md:block lg:hidden fixed inset-y-0 left-0 w-[84px] bg-white border-r border-slate-200" />}>
+                    <Sidebar />
+                </React.Suspense>
+            )}
 
-            <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden relative md:pl-24 lg:pl-64">
+            <div className={cn('flex-1 min-w-0 flex flex-col overflow-x-hidden relative lg:pl-0', !immersive && 'md:pl-[84px]')}>
+                {!immersive && <TopNav hasUnread={!!hasUnread} />}
                 {/* Phone app header (home only, like the mobile app) */}
                 {showMobileHeader && (
                     <header className="md:hidden px-4 pt-4 pb-1 flex items-center gap-3">
-                        <Link href="/profile" className="w-11 h-11 rounded-full bg-white shadow-soft flex items-center justify-center overflow-hidden shrink-0 font-black text-primary">
+                        <Link href="/profile" className="w-12 h-12 rounded-full bg-primary/10 text-primary shadow-soft flex items-center justify-center overflow-hidden shrink-0 font-black text-lg">
                             {user.image_url ? (
                                 <img src={user.image_url} alt={user.name} className="w-full h-full object-cover" />
                             ) : (
-                                <Image src="/assets/logo.png" alt={BRAND_NAME} width={28} height={28} />
+                                (user.name || 'T').trim().charAt(0).toUpperCase()
                             )}
                         </Link>
                         <div className="min-w-0 flex-1">
-                            <p className="font-black text-slate-900 leading-tight truncate">{user.name || 'Foydalanuvchi'}</p>
-                            <p className="text-xs text-slate-500 truncate">{contact}</p>
+                            <p className="text-sm text-slate-500 leading-tight">{greetWord},</p>
+                            <p className="font-black text-slate-900 text-lg leading-tight truncate">{greetName}</p>
                         </div>
-                        <PremiumButton className="px-3 py-2 text-[10px]" />
                         <button
                             onClick={() => router.push('/notifications')}
                             aria-label="Bildirishnomalar"
-                            className="w-10 h-10 rounded-full bg-white shadow-soft text-slate-600 flex items-center justify-center relative active:scale-95"
+                            className="w-11 h-11 rounded-full bg-white shadow-soft text-slate-600 flex items-center justify-center relative active:scale-95"
                         >
                             <Bell size={20} />
                             {hasUnread && (
@@ -128,7 +130,8 @@ function StudentShell({ children }: { children: React.ReactNode }) {
                 <main
                     className={cn(
                         'flex-1 w-full max-w-5xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-4 md:pt-8 lg:pt-10',
-                        immersive ? 'pb-6' : 'pb-28 md:pb-10'
+                        immersive ? 'pb-6' : 'pb-28 md:pb-10',
+                        immersive && 'lg:pt-6'
                     )}
                 >
                     {children}

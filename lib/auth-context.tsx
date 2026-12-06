@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authService, profileService } from '@/services';
-import { UserRes, UserLoginReq, UserCheckReq, UserRegisterReq } from '@/types/mobile-api';
+import { UserRes, UserLoginReq, UserCheckReq, UserRegisterReq, OtpType, OtpSendRes } from '@/types/mobile-api';
 import { getCookie } from './cookies';
 import { removeAuthToken } from './api-client';
 
@@ -13,8 +13,8 @@ interface AuthContextType {
     login: (credentials: UserLoginReq) => Promise<void>;
     register: (data: UserRegisterReq) => Promise<void>;
     checkUser: (data: UserCheckReq) => Promise<boolean>;
-    otpSend: (identifier: string, type?: 'email' | 'telegram') => Promise<void>;
-    otpConfirm: (identifier: string, code: string, type?: 'email' | 'telegram') => Promise<void>;
+    otpSend: (identifier: string, type?: OtpType) => Promise<OtpSendRes>;
+    otpConfirm: (identifier: string, code: string, type?: OtpType) => Promise<{ isNewUser: boolean }>;
     logout: () => void;
     refreshUser: () => Promise<void>;
 }
@@ -43,6 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         initAuth();
+
+        const handleSessionExpired = () => {
+            setUser(null);
+        };
+        window.addEventListener('auth:session-expired', handleSessionExpired);
+        return () => window.removeEventListener('auth:session-expired', handleSessionExpired);
     }, []);
 
     const checkUser = async (data: UserCheckReq): Promise<boolean> => {
@@ -82,20 +88,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const otpSend = async (identifier: string, type: 'email' | 'telegram' = 'email') => {
-        try {
-            await authService.otpSend({ identifier, type });
-        } catch (error) {
-            throw error;
-        }
+    const otpSend = async (identifier: string, type: OtpType = 'sms'): Promise<OtpSendRes> => {
+        return authService.otpSend({ identifier, type });
     };
 
-    const otpConfirm = async (identifier: string, code: string, type: 'email' | 'telegram' = 'email') => {
+    const otpConfirm = async (
+        identifier: string,
+        code: string,
+        type: OtpType = 'sms'
+    ): Promise<{ isNewUser: boolean }> => {
         try {
-            await authService.otpConfirm({ identifier, confirmation_code: code, type });
-            // Fetch user profile after successful confirmation
+            const tokenRes = await authService.otpConfirm({ identifier, confirmation_code: code, type });
             const userData = await profileService.getUserProfile();
             setUser(userData);
+            const isNewUser =
+                typeof tokenRes.is_new_user === 'boolean'
+                    ? tokenRes.is_new_user
+                    : !userData?.name?.trim();
+            return { isNewUser };
         } catch (error) {
             console.error('OTP confirmation failed:', error);
             throw error;

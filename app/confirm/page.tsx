@@ -35,15 +35,12 @@ function ConfirmContent() {
 
             try {
                 setStatus('loading');
-                await otpConfirm(identifier, code);
+                const typeParam = searchParams.get('type');
+                const otpType = typeParam === 'telegram' || typeParam === 'sms' ? typeParam : 'email';
+                const { isNewUser } = await otpConfirm(identifier, code, otpType);
 
-                // Fetch profile to see if user needs registration (name entry)
-                const userProfile = await profileService.getUserProfile();
-                await refreshUser(); // sync context State
-
-                if (!userProfile.name) {
+                if (isNewUser) {
                     // New user, redirect to login page with register state
-                    // We need a way for the login page to pick up the register step
                     router.push('/auth/login?step=register');
                 } else {
                     setStatus('success');

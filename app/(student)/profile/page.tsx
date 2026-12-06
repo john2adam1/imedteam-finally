@@ -3,9 +3,9 @@
 import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import Link from 'next/link';
-import { activityService, profileService } from '@/services';
+import { activityService, courseService, profileService } from '@/services';
 import { ActivityStatsResponse, TestHistoryRes } from '@/types/mobile-api';
-import { Trash2, Camera, LogOut, MessageSquare, HelpCircle, FileText, ExternalLink, MessageCircle, ChevronRight, Crown, GraduationCap, PlayCircle, BookOpen, CheckCircle2, Moon, Sun } from 'lucide-react';
+import { Trash2, Camera, LogOut, MessageSquare, HelpCircle, FileText, ExternalLink, MessageCircle, ChevronRight, GraduationCap, CheckCircle2, Moon, Sun, Bell, PlayCircle, BookOpen } from 'lucide-react';
 import { formatUntil } from '@/lib/premium';
 import { useTheme } from '@/lib/theme';
 import { useRouter } from 'next/navigation';
@@ -18,6 +18,7 @@ export default function ProfilePage() {
     const { theme, toggleTheme } = useTheme();
     const [activityStats, setActivityStats] = useState<ActivityStatsResponse | null>(null);
     const [testHistory, setTestHistory] = useState<TestHistoryRes | null>(null);
+    const [userCourses, setUserCourses] = useState<any[]>([]);
 
     // UI State
     const [showPasswordForm, setShowPasswordForm] = useState(false);
@@ -44,6 +45,7 @@ export default function ProfilePage() {
     useEffect(() => {
         fetchActivityStats();
         fetchTestHistory();
+        courseService.getUserCourses().then((d) => setUserCourses(d?.user_courses || [])).catch(() => {});
         if (user) {
             setEditName(user.name || '');
             setEditPhone(user.phone_number || '');
@@ -152,9 +154,7 @@ export default function ProfilePage() {
     const rowCls = 'w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 active:bg-slate-100 transition-colors';
 
     return (
-        <div className="max-w-5xl mx-auto">
-            <h1 className="text-xl md:text-3xl font-black text-slate-900 tracking-tight text-center md:text-left mb-5">Profil</h1>
-
+        <div className="max-w-xl mx-auto">
             {error && (
                 <div className="mb-4 p-4 bg-red-50 border border-red-100 rounded-2xl text-red-600 text-sm font-medium">{error}</div>
             )}
@@ -162,224 +162,170 @@ export default function ProfilePage() {
                 <div className="mb-4 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-700 text-sm font-medium">{message}</div>
             )}
 
-            <div className="grid lg:grid-cols-2 gap-5 items-start">
-                {/* Column 1: user, premium, tests */}
-                <div className="space-y-4">
-                    {/* User card */}
-                    <div className="bg-white rounded-3xl border border-slate-100 shadow-soft p-4 flex items-center gap-4">
-                        <div className="relative shrink-0">
-                            <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center overflow-hidden text-2xl font-black">
-                                {user?.image_url ? (
-                                    <img src={user.image_url} alt={user.name} className="w-full h-full object-cover" />
-                                ) : (
-                                    (user?.name?.charAt(0) || 'U').toUpperCase()
-                                )}
-                            </div>
-                            <button
-                                onClick={() => fileInputRef.current?.click()}
-                                aria-label="Rasm tanlash"
-                                className="absolute -bottom-1 -right-1 w-7 h-7 bg-white rounded-full shadow border border-slate-100 flex items-center justify-center text-primary active:scale-90"
-                            >
-                                <Camera size={14} />
-                            </button>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                ref={fileInputRef}
-                                className="hidden"
-                                onChange={(e) => {
-                                    if (e.target.files && e.target.files[0]) {
-                                        setEditImage(e.target.files[0]);
-                                        setError('');
-                                        setShowEditProfileForm(true);
-                                    }
-                                }}
-                            />
-                        </div>
-                        <button
-                            className="min-w-0 flex-1 text-left"
-                            onClick={() => {
+            {/* Centered identity — TZ S18 */}
+            <div className="bg-white rounded-[1.75rem] border border-slate-100 shadow-soft px-6 pt-8 pb-7 text-center mb-4">
+                <div className="relative inline-block mb-3">
+                    <button type="button" onClick={() => { setError(''); setShowEditProfileForm(true); }} className="w-24 h-24 rounded-full bg-primary/10 text-primary font-black text-4xl flex items-center justify-center overflow-hidden">
+                        {user?.image_url ? (
+                            <img src={user.image_url} alt={user.name} className="w-full h-full object-cover" />
+                        ) : (
+                            (user?.name?.charAt(0) || 'U').toUpperCase()
+                        )}
+                    </button>
+                    <button
+                        onClick={() => fileInputRef.current?.click()}
+                        aria-label="Rasm tanlash"
+                        className="absolute bottom-0 right-0 w-8 h-8 bg-white rounded-full shadow border border-slate-100 flex items-center justify-center text-primary"
+                    >
+                        <Camera size={14} />
+                    </button>
+                    <input
+                        type="file"
+                        accept="image/*"
+                        ref={fileInputRef}
+                        className="hidden"
+                        onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                                setEditImage(e.target.files[0]);
                                 setError('');
                                 setShowEditProfileForm(true);
-                            }}
-                        >
-                            <p className="font-black text-slate-900 text-lg leading-tight truncate">{user?.name}</p>
-                            {user?.is_ustoz && (
-                                <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">
-                                    <GraduationCap size={13} /> Ustoz
-                                </span>
-                            )}
-                            <p className="text-sm text-slate-500 mt-0.5 truncate">
-                                {user?.email || user?.phone_number}
-                            </p>
-                        </button>
-                        <ChevronRight size={18} className="text-slate-300 shrink-0" />
-                    </div>
+                            }
+                        }}
+                    />
+                </div>
+                <p className="font-black text-slate-900 text-xl leading-tight">{user?.name}</p>
+                {user?.is_ustoz && (
+                    <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">
+                        <GraduationCap size={13} /> Ustoz
+                    </span>
+                )}
+                <p className="text-sm text-slate-500 mt-1">{user?.phone_number || user?.email}</p>
+            </div>
 
-                    {/* Premium card — 3 states */}
-                    {user?.is_ustoz ? (
-                        <div className="rounded-3xl bg-gradient-to-br from-amber-500 to-orange-600 text-white p-5 shadow-premium flex items-center gap-3">
-                            <GraduationCap size={26} />
-                            <div>
-                                <p className="font-black">Ustoz — doimiy kirish</p>
-                                <p className="text-sm text-white/85">Barcha kurslar ochiq · muddatsiz</p>
-                            </div>
-                        </div>
-                    ) : activePackages.length > 0 ? (
-                        <div className="space-y-3">
-                            {activePackages.map((p) => (
-                                <div key={p.subject_id} className="rounded-3xl bg-brand-hero text-white p-5 shadow-premium flex items-center gap-3">
-                                    <Crown size={22} className="shrink-0" />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="font-black leading-tight">Premium: {p.name}</p>
-                                        {p.until && <p className="text-sm text-white/80 mt-0.5">{formatUntil(p.until)} gacha</p>}
-                                    </div>
-                                    <Link
-                                        href={`/premium?subject=${p.subject_id}`}
-                                        className="px-4 py-2 rounded-full bg-white/20 hover:bg-white/30 text-sm font-bold shrink-0 transition-colors"
-                                    >
-                                        Uzaytirish
-                                    </Link>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="rounded-3xl border-2 border-dashed border-slate-300 bg-white/60 p-5 flex items-center gap-3">
-                            <Crown size={22} className="text-primary shrink-0" />
-                            <div className="min-w-0 flex-1">
-                                <p className="font-black text-slate-900">Premium yo‘q</p>
-                                <p className="text-sm text-slate-500">Barcha kurslarni ochish uchun</p>
-                            </div>
-                            <Link href="/premium" className="px-4 py-2.5 rounded-full bg-brand-ink text-white text-sm font-bold shrink-0">
-                                Premium olish
-                            </Link>
-                        </div>
-                    )}
+            {/* FANLARIM */}
+            <Link
+                href="/courses?tab=my"
+                className="flex items-center gap-3 rounded-[1.5rem] bg-brand-ink text-white px-5 py-4 mb-3 shadow-premium"
+            >
+                <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-black tracking-[0.14em] text-white/70">FANLARIM</p>
+                    <p className="font-bold truncate mt-0.5">
+                        {user?.is_ustoz
+                            ? 'Barcha fanlar ochiq'
+                            : (userCourses[0]?.course_name || activePackages[0]?.name || 'Hali fan yo‘q')}
+                    </p>
+                </div>
+                {userCourses[0]?.percentage != null && (
+                    <span className="text-sm font-black tabular-nums text-white/90">{Math.round(userCourses[0].percentage)}%</span>
+                )}
+                <ChevronRight size={18} className="text-white/50 shrink-0" />
+            </Link>
 
-                    {/* Test results */}
-                    <div className="bg-white rounded-3xl border border-slate-100 shadow-soft overflow-hidden">
-                        <button onClick={() => setShowTestHistory(!showTestHistory)} className={rowCls}>
-                            <span className={tile}><CheckCircle2 size={18} /></span>
-                            <span className="flex-1 font-bold text-slate-900">Test natijalari</span>
-                            {typeof user?.tests_count === 'number' && (
-                                <span className="text-sm font-semibold text-slate-400">{user.tests_count}</span>
-                            )}
-                            <ChevronRight size={16} className={`text-slate-300 transition-transform ${showTestHistory ? 'rotate-90' : ''}`} />
-                        </button>
-                        {showTestHistory && (
-                            <div className="border-t border-slate-100 p-4 space-y-3 bg-slate-50/60">
-                                {testHistory?.summary && (
-                                    <div className="grid grid-cols-3 gap-2">
-                                        {[
-                                            { v: testHistory.summary.tests_count, l: 'test' },
-                                            { v: `${Math.round(testHistory.summary.average_percent)}%`, l: 'o‘rtacha' },
-                                            { v: `${Math.round(testHistory.summary.best_percent)}%`, l: 'eng yaxshi' },
-                                        ].map((x) => (
-                                            <div key={x.l} className="bg-white rounded-2xl py-2.5 text-center border border-slate-100">
-                                                <p className="font-black text-slate-900">{x.v}</p>
-                                                <p className="text-[11px] text-slate-500">{x.l}</p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                                {testHistory?.data?.length ? (
-                                    testHistory.data.map((item) => {
-                                        const pct = Math.round(item.best_percent);
-                                        const tone = pct >= 90 ? 'bg-emerald-50 text-emerald-700' : pct >= 70 ? 'bg-blue-50 text-primary' : 'bg-amber-50 text-amber-700';
-                                        return (
-                                            <button
-                                                key={item.test_id}
-                                                onClick={() => router.push(`/lessons/${item.lesson_id}/quiz/${item.test_id}?attempt=${item.last_attempt_id}`)}
-                                                className="w-full flex items-center gap-3 p-3 bg-white rounded-2xl border border-slate-100 text-left hover:border-primary/30 transition-colors"
-                                            >
-                                                <span className={`w-12 h-12 rounded-full flex items-center justify-center text-sm font-black shrink-0 ${tone}`}>{pct}%</span>
-                                                <span className="min-w-0 flex-1">
-                                                    <span className="block font-bold text-slate-900 truncate">{item.test_title}</span>
-                                                    <span className="block text-xs text-slate-500 truncate">
-                                                        {item.course_name} · {formatUntil(item.last_finished_at)} · {item.attempts} urinish
-                                                    </span>
-                                                </span>
-                                                <ChevronRight size={16} className="text-slate-300" />
-                                            </button>
-                                        );
-                                    })
-                                ) : (
-                                    <p className="text-sm text-slate-500 text-center py-3">Hali test ishlanmagan.</p>
-                                )}
-                            </div>
+            <div className="grid grid-cols-2 gap-2.5 mb-4">
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-soft p-4">
+                    <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{Math.floor((activityStats?.total || 0) / 3600)} soat</p>
+                    <p className="text-xs text-slate-500 mt-1">o‘qish vaqti</p>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-soft p-4">
+                    <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{activityStats?.total ?? 0}</p>
+                    <p className="text-xs text-slate-500 mt-1">jami ball</p>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-soft p-4">
+                    <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{testHistory?.summary?.tests_count ?? user?.tests_count ?? 0}</p>
+                    <p className="text-xs text-slate-500 mt-1">ishlangan test</p>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-soft p-4">
+                    <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
+                        {testHistory?.summary ? `${Math.round(testHistory.summary.average_percent)}%` : '—'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">o‘rtacha natija</p>
+                </div>
+            </div>
+
+            <div className="space-y-3">
+                <div className="bg-white rounded-3xl border border-slate-100 shadow-soft divide-y divide-slate-100 overflow-hidden">
+                    <Link href="/notifications" className={rowCls}>
+                        <span className={tile}><Bell size={18} /></span>
+                        <span className="flex-1 font-semibold text-slate-800">Bildirishnomalar</span>
+                        <ChevronRight size={16} className="text-slate-300" />
+                    </Link>
+                    <button onClick={() => setShowTestHistory(!showTestHistory)} className={rowCls}>
+                        <span className={tile}><CheckCircle2 size={18} /></span>
+                        <span className="flex-1 font-semibold text-slate-800">Test natijalari</span>
+                        {typeof user?.tests_count === 'number' && (
+                            <span className="text-sm font-semibold text-slate-400">{user.tests_count}</span>
                         )}
-                    </div>
-
-                    {/* Activity */}
-                    {activityStats && (
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="bg-white rounded-3xl border border-slate-100 shadow-soft p-4">
-                                <p className="text-xs text-slate-500 mb-1">Jami ball</p>
-                                <p className="text-2xl font-black text-slate-900 tabular-nums">{activityStats.total}</p>
-                            </div>
-                            <div className="bg-white rounded-3xl border border-slate-100 shadow-soft p-4">
-                                <p className="text-xs text-slate-500 mb-1">O‘qish vaqti</p>
-                                <p className="text-2xl font-black text-slate-900 tabular-nums">{formatTime(activityStats.total)}</p>
-                            </div>
+                        <ChevronRight size={16} className={`text-slate-300 transition-transform ${showTestHistory ? 'rotate-90' : ''}`} />
+                    </button>
+                    {showTestHistory && (
+                        <div className="p-4 space-y-3 bg-slate-50/60">
+                            {testHistory?.data?.length ? (
+                                testHistory.data.map((item) => {
+                                    const pct = Math.round(item.best_percent);
+                                    const tone = pct >= 90 ? 'bg-emerald-50 text-emerald-700' : pct >= 70 ? 'bg-blue-50 text-primary' : 'bg-amber-50 text-amber-700';
+                                    return (
+                                        <button
+                                            key={item.test_id}
+                                            onClick={() => router.push(`/lessons/${item.lesson_id}/quiz/${item.test_id}?attempt=${item.last_attempt_id}`)}
+                                            className="w-full flex items-center gap-3 p-3 bg-white rounded-2xl border border-slate-100 text-left hover:border-primary/30 transition-colors"
+                                        >
+                                            <span className={`w-12 h-12 rounded-full flex items-center justify-center text-sm font-black shrink-0 ${tone}`}>{pct}%</span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-bold text-slate-900 truncate">{item.test_title}</span>
+                                                <span className="block text-xs text-slate-500 truncate">
+                                                    {item.course_name} · {formatUntil(item.last_finished_at)} · {item.attempts} urinish
+                                                </span>
+                                            </span>
+                                            <ChevronRight size={16} className="text-slate-300" />
+                                        </button>
+                                    );
+                                })
+                            ) : (
+                                <p className="text-sm text-slate-500 text-center py-3">Hali test ishlanmagan.</p>
+                            )}
                         </div>
                     )}
+                    <a href="https://t.me/imedteam_feedback" target="_blank" rel="noopener noreferrer" className={rowCls}>
+                        <span className={tile}><MessageSquare size={18} /></span>
+                        <span className="flex-1 font-semibold text-slate-800">Fikr bildirish</span>
+                        <ExternalLink size={15} className="text-slate-300" />
+                    </a>
+                    <a href="https://t.me/manager_iMedteam" target="_blank" rel="noopener noreferrer" className={rowCls}>
+                        <span className={tile}><MessageCircle size={18} /></span>
+                        <span className="flex-1 font-semibold text-slate-800">Adminga yozish</span>
+                        <ExternalLink size={15} className="text-slate-300" />
+                    </a>
                 </div>
 
-                {/* Column 2: settings */}
-                <div className="space-y-4">
-                    <div className="bg-white rounded-3xl border border-slate-100 shadow-soft divide-y divide-slate-100 overflow-hidden">
-                        <a href="https://t.me/imedteam_feedback" target="_blank" rel="noopener noreferrer" className={rowCls}>
-                            <span className={tile}><MessageSquare size={18} /></span>
-                            <span className="flex-1 font-semibold text-slate-800">Fikr bildirish</span>
-                            <ExternalLink size={15} className="text-slate-300" />
-                        </a>
-                        <a href="https://t.me/manager_iMedteam" target="_blank" rel="noopener noreferrer" className={rowCls}>
-                            <span className={tile}><MessageCircle size={18} /></span>
-                            <span className="flex-1 font-semibold text-slate-800">Adminga yozish</span>
-                            <ExternalLink size={15} className="text-slate-300" />
-                        </a>
-                    </div>
+                <div className="bg-white rounded-3xl border border-slate-100 shadow-soft divide-y divide-slate-100 overflow-hidden">
+                    <button type="button" role="switch" aria-checked={theme === 'dark'} onClick={toggleTheme} className={rowCls}>
+                        <span className={tile}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</span>
+                        <span className="flex-1 font-semibold text-slate-800">Tungi rejim</span>
+                        <span className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${theme === 'dark' ? 'bg-primary' : 'bg-slate-200'}`}>
+                            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full !bg-white shadow transition-transform ${theme === 'dark' ? 'translate-x-5' : ''}`} />
+                        </span>
+                    </button>
+                    <button onClick={() => setShowGuideModal(true)} className={rowCls}>
+                        <span className={tile}><HelpCircle size={18} /></span>
+                        <span className="flex-1 font-semibold text-slate-800">Yo‘riqnoma</span>
+                        <ChevronRight size={16} className="text-slate-300" />
+                    </button>
+                    <Link href="/offerta" className={rowCls}>
+                        <span className={tile}><FileText size={18} /></span>
+                        <span className="flex-1 font-semibold text-slate-800">Ommaviy oferta</span>
+                        <ChevronRight size={16} className="text-slate-300" />
+                    </Link>
+                </div>
 
-                    <div className="bg-white rounded-3xl border border-slate-100 shadow-soft divide-y divide-slate-100 overflow-hidden">
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={theme === 'dark'}
-                            onClick={toggleTheme}
-                            className={rowCls}
-                        >
-                            <span className={tile}>{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</span>
-                            <span className="flex-1 font-semibold text-slate-800">Tungi rejim</span>
-                            <span
-                                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${theme === 'dark' ? 'bg-primary' : 'bg-slate-200'}`}
-                            >
-                                <span
-                                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full !bg-white shadow transition-transform ${theme === 'dark' ? 'translate-x-5' : ''}`}
-                                />
-                            </span>
-                        </button>
-                        <button onClick={() => setShowGuideModal(true)} className={rowCls}>
-                            <span className={tile}><HelpCircle size={18} /></span>
-                            <span className="flex-1 font-semibold text-slate-800">Yo‘riqnoma</span>
-                            <ChevronRight size={16} className="text-slate-300" />
-                        </button>
-                        <Link href="/offerta" className={rowCls}>
-                            <span className={tile}><FileText size={18} /></span>
-                            <span className="flex-1 font-semibold text-slate-800">Ommaviy oferta</span>
-                            <ChevronRight size={16} className="text-slate-300" />
-                        </Link>
-                    </div>
-
-                    <div className="bg-white rounded-3xl border border-slate-100 shadow-soft divide-y divide-slate-100 overflow-hidden">
-                        <button onClick={() => setShowLogoutConfirm(true)} className={`${rowCls} text-red-600`}>
-                            <span className="w-10 h-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center shrink-0"><LogOut size={18} /></span>
-                            <span className="flex-1 font-semibold">Hisobdan chiqish</span>
-                        </button>
-                        <button onClick={() => setShowDeleteConfirm(true)} className={`${rowCls} text-slate-500`}>
-                            <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><Trash2 size={18} /></span>
-                            <span className="flex-1 font-semibold">Hisobni o‘chirish</span>
-                        </button>
-                    </div>
+                <div className="bg-white rounded-3xl border border-slate-100 shadow-soft divide-y divide-slate-100 overflow-hidden">
+                    <button onClick={() => setShowLogoutConfirm(true)} className={`${rowCls} text-red-600`}>
+                        <span className="w-10 h-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center shrink-0"><LogOut size={18} /></span>
+                        <span className="flex-1 font-semibold">Hisobdan chiqish</span>
+                    </button>
+                    <button onClick={() => setShowDeleteConfirm(true)} className={`${rowCls} text-slate-500`}>
+                        <span className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><Trash2 size={18} /></span>
+                        <span className="flex-1 font-semibold">Hisobni o‘chirish</span>
+                    </button>
                 </div>
             </div>
 

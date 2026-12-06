@@ -1,274 +1,240 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
     courseService,
     bannerService,
-    notificationService,
-    activityService,
-    ratingService,
     subjectService,
-    premiumService
+    premiumService,
 } from '@/services';
-import { useRouter } from 'next/navigation';
-import { ChevronRight, Crown } from 'lucide-react';
+import { Bell, ChevronRight, FlaskConical, Gift, Lock, Mic, Sparkles, Stethoscope, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { usePremiumVisibility } from '@/lib/premium-visibility';
 import BannerSlider from '@/components/student/BannerSlider';
-import CourseRow, { daysLeft } from '@/components/student/CourseRow';
-import { formatSom, formatUntil } from '@/lib/premium';
+import { firstName, timeOfDayGreeting } from '@/lib/format';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { PremiumPackageOffer } from '@/types/mobile-api';
 
-const SECTION_STYLE: Record<string, { emoji: string; tile: string }> = {
-    fundamental: { emoji: '🫀', tile: 'bg-rose-50' },
-    preclinical: { emoji: '🔬', tile: 'bg-blue-50' },
-    clinical: { emoji: '🩺', tile: 'bg-sky-50' },
-    free: { emoji: '🔥', tile: 'bg-orange-50' },
-    default: { emoji: '📚', tile: 'bg-indigo-50' },
-};
+const TIP_KEY = 'tm-hide-free-tip';
 
-function sectionStyle(name: string) {
-    const n = (name || '').toLowerCase();
-    if (n.includes('fundamental')) return SECTION_STYLE.fundamental;
-    if (n.includes('preklinik')) return SECTION_STYLE.preclinical;
-    if (n.includes('klinik')) return SECTION_STYLE.clinical;
-    return SECTION_STYLE.default;
+type Chip = { label: string; kind: 'ok' | 'lock' | 'free' };
+
+function chipClass(kind: Chip['kind']) {
+    if (kind === 'ok') return 'bg-emerald-50 text-emerald-700';
+    if (kind === 'free') return 'bg-emerald-50 text-emerald-600';
+    return 'bg-slate-100 text-slate-500';
 }
 
 export default function AppHome() {
     const { user: authUser, isLoading: authLoading, isAuthenticated } = useAuth();
-    const [userCourses, setUserCourses] = useState<{ user_courses: any[], count: number }>({ user_courses: [], count: 0 });
-    const [banners, setBanners] = useState<{ banners: any[], count: number }>({ banners: [], count: 0 });
-    const [activity, setActivity] = useState<any>(null);
-    const [rating, setRating] = useState<any>(null);
+    const { showPremium } = usePremiumVisibility();
+    const router = useRouter();
+    const [userCourses, setUserCourses] = useState<{ user_courses: any[]; count: number }>({ user_courses: [], count: 0 });
+    const [banners, setBanners] = useState<{ banners: any[]; count: number }>({ banners: [], count: 0 });
     const [subjects, setSubjects] = useState<any[]>([]);
     const [offers, setOffers] = useState<PremiumPackageOffer[]>([]);
     const [loading, setLoading] = useState(true);
-    const router = useRouter();
+    const [hideTip, setHideTip] = useState(false);
+
+    useEffect(() => {
+        try {
+            setHideTip(localStorage.getItem(TIP_KEY) === '1');
+        } catch {
+            setHideTip(false);
+        }
+    }, []);
 
     useEffect(() => {
         if (authLoading) return;
+        if (!isAuthenticated) {
+            setLoading(false);
+            return;
+        }
 
-        const loadDashboardData = async () => {
-            setLoading(true);
-
-            const fetchData = async (serviceMethod: () => Promise<any>, stateSetter: (data: any) => void, label: string) => {
+        const load = async () => {
+            const run = async (fn: () => Promise<any>, set: (d: any) => void) => {
                 try {
-                    const data = await serviceMethod();
-                    if (data) stateSetter(data);
-                } catch (error) {
-                    console.error(`Failed to load ${label}:`, error);
+                    const d = await fn();
+                    if (d) set(d);
+                } catch (e) {
+                    console.error(e);
                 }
             };
-
-            if (!isAuthenticated) {
-                setLoading(false);
-                return;
-            }
-
             await Promise.allSettled([
-                fetchData(() => courseService.getUserCourses(), setUserCourses, 'user courses'),
-                fetchData(() => bannerService.getBanners(), setBanners, 'banners'),
-                fetchData(() => activityService.getStats({ type: 'year' }), setActivity, 'activity'),
-                fetchData(() => ratingService.getRating(), setRating, 'rating'),
-                fetchData(() => subjectService.getAll(), (d) => setSubjects(d.subjects || []), 'subjects'),
-                fetchData(() => premiumService.getPremium(), (d) => setOffers(d.packages || []), 'premium offers')
+                run(() => courseService.getUserCourses(), setUserCourses),
+                run(() => bannerService.getBanners(), setBanners),
+                run(() => subjectService.getAll(), (d) => setSubjects(d.subjects || [])),
+                run(() => premiumService.getPremium(), (d) => setOffers(d.packages || [])),
             ]);
-
             setLoading(false);
         };
-
-        loadDashboardData();
+        load();
     }, [authLoading, isAuthenticated]);
-
-    // Memoize the derived statistics
-    const stats = useMemo(() => {
-        if (!userCourses?.user_courses) return { enrolled: 0, completed: 0 };
-        const courses = userCourses.user_courses;
-        return {
-            enrolled: userCourses.count || courses.length,
-            completed: courses.reduce((acc: number, c: any) => acc + (c.completed_lessons || 0), 0)
-        };
-    }, [userCourses]);
-
-    // Helper to format activity time (MMd SSs)
-    const formatActivity = (activity: number) => {
-        const totalSeconds = activity || 0;
-        const minutes = Math.floor(totalSeconds / 60);
-        const seconds = totalSeconds % 60;
-        return `${minutes < 10 ? `0${minutes}` : minutes}d ${seconds < 10 ? `0${seconds}` : seconds}s`;
-    };
 
     if (loading) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-                <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-                <p className="text-gray-400 font-bold animate-pulse text-sm uppercase tracking-widest">Ma'lumotlar yuklanmoqda...</p>
+                <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
             </div>
         );
     }
 
-    const activePackages = (authUser?.packages || []).filter((p) => p.is_active);
     const isUstoz = !!authUser?.is_ustoz;
-    const hasPremium = isUstoz || activePackages.length > 0;
-    const firstName = authUser?.name?.split(' ')[0];
+    const activeIds = new Set((authUser?.packages || []).filter((p) => p.is_active).map((p) => p.subject_id));
+    const name = firstName(authUser?.name) || 'Foydalanuvchi';
+    const greet = timeOfDayGreeting();
+    const initial = name.charAt(0).toUpperCase();
 
-    const sections = [
-        ...[...subjects]
-            .sort((x, y) => (x.order_num ?? 0) - (y.order_num ?? 0))
-            .map((s) => {
-                // Premium state per subject: only subjects that have a premium offer get a badge
-                const offer = offers.find((o) => o.subject_id === s.id);
-                const active =
-                    isUstoz ||
-                    !!offer?.is_active ||
-                    activePackages.some((p) => p.subject_id === s.id);
-                const st = sectionStyle(s.name);
-                return {
-                    key: s.id,
-                    name: s.name,
-                    desc: s.description || (s.total_courses !== undefined ? `${s.total_courses} ta kurs` : ''),
-                    href: `/courses?subject=${s.id}`,
-                    st,
-                    premium: offer || active
-                        ? { active, until: offer?.until ?? null, price: offer?.price ?? 0 }
-                        : null,
-                };
-            }),
-        { key: 'free', name: 'Bepul kurslar', desc: 'Bepul namunaviy kurslar', href: '/courses?subject=free', st: SECTION_STYLE.free, premium: null },
-    ];
+    const iconFor = (n: string) => {
+        const s = (n || '').toLowerCase();
+        if (s.includes('preklinik')) return { Icon: FlaskConical, tile: 'bg-sky-50 text-sky-600' };
+        if (s.includes('klinik')) return { Icon: Stethoscope, tile: 'bg-violet-50 text-violet-600' };
+        if (s.includes('fundamental')) return { Icon: Stethoscope, tile: 'bg-teal-50 text-teal-600' };
+        return { Icon: Stethoscope, tile: 'bg-indigo-50 text-indigo-600' };
+    };
+
+    const sections: {
+        key: string;
+        name: string;
+        desc: string;
+        href: string;
+        Icon: typeof Stethoscope;
+        tile: string;
+        chip: Chip;
+    }[] = [...subjects]
+        .sort((a, b) => (a.order_num ?? 0) - (b.order_num ?? 0))
+        .map((s) => {
+            const offer = offers.find((o) => o.subject_id === s.id);
+            const ownedCount = (userCourses.user_courses || []).filter(
+                (c: any) => c.subject_id === s.id || c.subject?.id === s.id
+            ).length;
+            const open = isUstoz || !!offer?.is_active || activeIds.has(s.id);
+            const { Icon, tile } = iconFor(s.name);
+            const nFan = s.total_courses;
+            return {
+                key: s.id,
+                name: s.name,
+                desc:
+                    s.description ||
+                    (nFan != null ? `${nFan} fan` : ''),
+                href: `/courses?subject=${s.id}`,
+                Icon,
+                tile,
+                chip: open
+                    ? { kind: 'ok' as const, label: ownedCount > 0 ? `${ownedCount} ta fan` : 'Ochiq' }
+                    : { kind: 'lock' as const, label: 'Qulf' },
+            };
+        });
+
+    sections.push({
+        key: 'podcasts',
+        name: 'Podkastlar',
+        desc: 'Talaba va shifokorlar uchun',
+        href: '/podcasts',
+        Icon: Mic,
+        tile: 'bg-violet-50 text-violet-600',
+        chip: { kind: 'free', label: 'Bepul' },
+    });
+    sections.push({
+        key: 'free',
+        name: 'Bepul darslar',
+        desc: 'Har fandan demo mavzular, obunasiz',
+        href: '/courses?subject=free',
+        Icon: Gift,
+        tile: 'bg-emerald-50 text-emerald-600',
+        chip: { kind: 'free', label: 'Bepul' },
+    });
+
+    const dismissTip = () => {
+        setHideTip(true);
+        try {
+            localStorage.setItem(TIP_KEY, '1');
+        } catch {
+            /* ignore */
+        }
+    };
 
     return (
-        <div className="space-y-6 lg:space-y-8">
-            {/* Greeting (tablet / laptop — phones show the app header) */}
-            <div className="hidden md:block">
-                <h1 className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight">
-                    {firstName ? `Assalomu alaykum, ${firstName}!` : 'Xush kelibsiz!'}
-                </h1>
-                <p className="text-slate-500 mt-1">Bugun yangi bilimlar olish uchun ajoyib kun.</p>
-            </div>
-
-            {/* Banners */}
-            {banners?.banners && banners.banners.length > 0 && (
-                <div className="rounded-3xl overflow-hidden">
-                    <BannerSlider banners={banners.banners} />
-                </div>
-            )}
-
-            {/* Premium status + quick stats: one balanced row */}
-            <div className={`grid gap-4 ${hasPremium ? 'lg:grid-cols-2' : ''}`}>
-                {hasPremium && (
+        <div className="lg:grid lg:grid-cols-2 lg:gap-10 lg:items-start space-y-5 lg:space-y-0">
+            <div className="space-y-4">
+                {/* Tablet / laptop greeting (phone uses the app header) */}
+                <div className="hidden md:flex items-center gap-3">
                     <Link
-                        href="/premium"
-                        className="flex items-center gap-3 rounded-3xl bg-brand-hero text-white p-5 shadow-premium"
+                        href="/profile"
+                        className="w-12 h-12 rounded-full bg-primary/10 text-primary font-black text-lg flex items-center justify-center overflow-hidden shrink-0"
                     >
-                        <Crown size={22} className="shrink-0" />
-                        <div className="min-w-0">
-                            <p className="font-black">{isUstoz ? 'Ustoz — doimiy kirish' : 'Premium faol'}</p>
-                            <p className="text-sm text-white/80">
-                                {isUstoz
-                                    ? 'Barcha kurslar ochiq'
-                                    : activePackages
-                                          .map((p) => `${p.name}${p.until ? ` · ${formatUntil(p.until)} gacha` : ''}`)
-                                          .join(' | ')}
-                            </p>
-                        </div>
+                        {authUser?.image_url ? (
+                            <img src={authUser.image_url} alt={name} className="w-full h-full object-cover" />
+                        ) : (
+                            initial
+                        )}
                     </Link>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-sm text-slate-500 leading-tight">{greet},</p>
+                        <p className="font-black text-slate-900 text-2xl leading-tight truncate">{name}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => router.push('/notifications')}
+                        aria-label="Bildirishnomalar"
+                        className="lg:hidden w-11 h-11 rounded-full bg-white shadow-soft text-slate-600 flex items-center justify-center relative"
+                    >
+                        <Bell size={20} />
+                    </button>
+                </div>
+
+                {!hideTip && (
+                    <div className="flex items-start gap-3 rounded-2xl bg-primary/10 px-4 py-3">
+                        <span className="w-9 h-9 rounded-xl bg-white text-primary flex items-center justify-center shrink-0">
+                            <Sparkles size={18} />
+                        </span>
+                        <p className="flex-1 text-sm text-slate-700 font-medium leading-snug pt-1">
+                            <b className="text-slate-900">Yangi bo‘lim: Bepul darslar</b>
+                            <br />
+                            Har fandan demo mavzularni obunasiz ko‘ring
+                        </p>
+                        <button type="button" onClick={dismissTip} aria-label="Yopish" className="text-slate-400 hover:text-slate-700 p-1">
+                            <X size={16} />
+                        </button>
+                    </div>
                 )}
 
-                <div className="grid grid-cols-3 gap-3">
-                    {[
-                        { label: 'Kurslar', value: stats.enrolled },
-                        { label: 'Darslar', value: stats.completed },
-                        { label: 'O‘qish vaqti', value: formatActivity(rating?.me?.activity || 0) },
-                    ].map((s) => (
-                        <div key={s.label} className="bg-white rounded-2xl border border-slate-100 shadow-soft px-2 py-3 text-center flex flex-col justify-center">
-                            <p className="text-base sm:text-lg font-black text-slate-900 tabular-nums">{s.value}</p>
-                            <p className="text-[11px] text-slate-500">{s.label}</p>
-                        </div>
-                    ))}
-                </div>
+                {banners?.banners?.some((b: any) => showPremium || b.target?.type !== 'premium') && (
+                    <div className="rounded-[1.75rem] overflow-hidden">
+                        <BannerSlider banners={banners.banners} showPremium={showPremium} />
+                    </div>
+                )}
             </div>
 
-            {/* Bo‘limlar: phone = one card with dividers, tablet/laptop = grid of cards */}
             <section>
-                <h2 className="text-lg font-black text-slate-900 mb-3 px-1">Bo‘limlar</h2>
-                <div className="max-md:bg-white max-md:rounded-3xl max-md:border max-md:border-slate-100 max-md:shadow-soft max-md:divide-y max-md:divide-slate-100 max-md:overflow-hidden md:grid md:grid-cols-2 xl:grid-cols-3 md:gap-3">
-                    {sections.map((item) => (
-                        <div
-                            key={item.key}
-                            className="md:bg-white md:rounded-2xl md:border md:border-slate-100 md:shadow-soft md:hover:border-primary/30 md:transition-colors"
-                        >
+                <h2 className="text-[15px] font-semibold text-slate-400 mb-3 px-1">Bo‘limlar</h2>
+                <div className="space-y-2.5">
+                    {sections.map((item) => {
+                        const Icon = item.Icon;
+                        return (
                             <Link
+                                key={item.key}
                                 href={item.href}
-                                className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 active:bg-slate-100 transition-colors group md:rounded-2xl"
+                                className="flex items-center gap-3 bg-white rounded-[1.35rem] px-3.5 py-3 shadow-soft border border-slate-100/80 hover:border-primary/25 transition-colors"
                             >
-                                <span className={`w-11 h-11 rounded-2xl ${item.st.tile} flex items-center justify-center text-xl shrink-0`}>
-                                    {item.st.emoji}
+                                <span className={`w-12 h-12 rounded-2xl ${item.tile} flex items-center justify-center shrink-0`}>
+                                    <Icon size={22} />
                                 </span>
-                                <span className="flex-1 min-w-0">
+                                <span className="min-w-0 flex-1">
                                     <span className="block font-bold text-slate-900 leading-snug truncate">{item.name}</span>
-                                    {item.desc && <span className="block text-sm text-slate-500 truncate">{item.desc}</span>}
-                                </span>
-                                <ChevronRight size={16} className="text-slate-300 group-hover:text-primary transition-colors shrink-0" />
-                            </Link>
-
-                            {/* Whole-subject Premium: small line button (single courses can still be bought separately) */}
-                            {item.premium && (
-                                <div className="px-4 pb-3.5 -mt-1 pl-[4.75rem]">
-                                    {item.premium.active ? (
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-                                            <Crown size={12} /> Premium faol{item.premium.until ? ` · ${formatUntil(item.premium.until)} gacha` : ''}
-                                        </span>
-                                    ) : (
-                                        <Link
-                                            href={`/premium?subject=${item.key}`}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-primary/30 text-primary text-xs font-bold hover:bg-primary hover:text-white transition-colors"
-                                        >
-                                            <Crown size={12} /> To‘liq Premium olish
-                                            {item.premium.price > 0 && <span className="font-semibold opacity-80">· {formatSom(item.premium.price)} / oy</span>}
-                                        </Link>
+                                    {item.desc && (
+                                        <span className="block text-[13px] text-slate-500 truncate">{item.desc}</span>
                                     )}
-                                </div>
-                            )}
-                        </div>
-                    ))}
+                                </span>
+                                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${chipClass(item.chip.kind)}`}>
+                                    {item.chip.kind === 'lock' && <Lock size={11} />}
+                                    {item.chip.label}
+                                </span>
+                            </Link>
+                        );
+                    })}
                 </div>
-            </section>
-
-            {/* My courses */}
-            <section>
-                <div className="flex items-center justify-between mb-3 px-1">
-                    <h2 className="text-lg font-black text-slate-900">Mening kurslarim</h2>
-                    <Link href="/courses?tab=my" className="text-sm font-bold text-primary">
-                        Barchasi
-                    </Link>
-                </div>
-                {userCourses?.user_courses?.length > 0 ? (
-                    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-                        {userCourses.user_courses.slice(0, 6).map((course: any) => {
-                            const left = daysLeft(course.ended_at);
-                            return (
-                                <CourseRow
-                                    key={course.id}
-                                    href={`/courses/${course.course_id}`}
-                                    title={course.course_name}
-                                    imageUrl={course.course_image_url}
-                                    subtitle={`${course.total_lessons || 0} ta dars${left !== null ? ` · ${left} kun qoldi` : ''}`}
-                                    percentage={course.percentage || 0}
-                                />
-                            );
-                        })}
-                    </div>
-                ) : (
-                    <div className="bg-white rounded-3xl border border-dashed border-slate-200 p-8 text-center">
-                        <p className="font-bold text-slate-900 mb-1">Kurslar topilmadi</p>
-                        <p className="text-sm text-slate-500 mb-4">Siz hali hech qaysi kursga a'zo bo'lmagansiz.</p>
-                        <Link href="/courses" className="inline-flex px-6 py-3 bg-brand-gradient text-white rounded-2xl font-bold text-sm shadow-soft">
-                            Kurslarni ko'rish
-                        </Link>
-                    </div>
-                )}
             </section>
         </div>
     );
